@@ -56,7 +56,7 @@ const describeAccess = (access: RouteAccess | undefined) => {
 };
 
 describe("API route table", () => {
-  it("keeps native product routes and their permissions without self-hosted billing routes", async () => {
+  it("keeps native product routes and permissions while excluding cloud-only routes from self-hosted", async () => {
     deployment.cloud = false;
     try {
       const routes = await collectRoutes();
@@ -65,7 +65,8 @@ describe("API route table", () => {
           route =>
             route.url.includes("/stripe/") ||
             route.url.endsWith("/admin/subscription-plans") ||
-            route.url.endsWith("/subscription-override")
+            route.url.endsWith("/subscription-override") ||
+            (route.method === "POST" && route.url === "/api/sites/unclaimed")
         )
       ).toBe(false);
       for (const path of [
