@@ -1,11 +1,12 @@
 # SEO working files
 
-Inputs for writing rybbit.com content. The site itself lives in `docs/`.
+Inputs for writing rybbit.com content. The site lives in
+[the documentation app](../../docs/README.md).
 
 | Path | What it is |
 | --- | --- |
-| `keywords.csv` | Keyword backlog: every researched keyword, the one URL that owns it, and whether that page exists |
-| `voice/` | Voice kit: how Rybbit writes, what it believes, verified numbers, and stories. Read before drafting |
+| [keywords.csv](keywords.csv) | Researched keywords, their assigned URLs and publishing status |
+| [voice/](voice/) | Rybbit's writing guidance, positions, supporting numbers and stories |
 
 ## keywords.csv
 
@@ -28,4 +29,7 @@ Inputs for writing rybbit.com content. The site itself lives in `docs/`.
 - **Update the row when you ship.** Set `status` to `live` in the same PR that publishes the page.
 - New rows need real data. Leave a number blank rather than guess.
 
-The blog linter (`cd docs && npm run lint:blog`) reads each post's `keyword` frontmatter, which should match a row here.
+Match each post's `keyword` frontmatter to its assigned row by hand. Run
+`npm run lint:blog` from `docs/` to check the post itself. The
+[blog linter](../../docs/scripts/check-blog.mjs) checks the keyword in frontmatter
+and the opening prose alongside the other on-page rules.

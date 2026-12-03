@@ -4,6 +4,10 @@ React Native analytics SDK for Rybbit.
 
 ## Install
 
+Requires React Native 0.72 or newer. Create a mobile site in the Rybbit
+dashboard and copy its site ID. Set `analyticsHost` to your Rybbit API base URL,
+including `/api`.
+
 ```sh
 npm install @rybbit/react-native @react-native-async-storage/async-storage
 ```
@@ -28,6 +32,9 @@ await rybbit.identify("user_123", { plan: "pro" });
 
 ## React Navigation
 
+Call `rybbit.init()` before the navigation callbacks run. Omit
+`initialScreenName` if the `onReady` callback will track the first screen.
+
 ```tsx
 const navigationTracker = rybbit.createNavigationTracker();
 
@@ -40,4 +47,7 @@ const navigationTracker = rybbit.createNavigationTracker();
 </NavigationContainer>;
 ```
 
-The SDK uses a generated anonymous install ID stored through the provided storage adapter. Pass AsyncStorage or a compatible storage object for persistence across app launches.
+The SDK generates an anonymous installation ID. Pass AsyncStorage or a
+compatible storage adapter to preserve that ID and any identified user ID across
+app launches. Call `await rybbit.clearUserId()` on sign-out to clear the saved
+user ID. See the [types](index.d.ts) for the full SDK API.

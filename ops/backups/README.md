@@ -1,7 +1,8 @@
 # Database backups
 
-These scripts create database-consistent backups for the three production
-hosts. They intentionally do not archive live Docker volumes.
+These upstream operations scripts use native database backups. The supplied
+configuration examples cover the three host roles below. The host map describes
+the templates in this repository.
 
 ## Host map
 
@@ -64,12 +65,17 @@ sudoedit /etc/rybbit-backup.env
 The configuration file is sourced by Bash. Quote values containing `$`, spaces,
 single quotes, or other shell metacharacters.
 
-Validate configuration without touching either database or remote storage:
+Use `DRY_RUN=true` to check the selected backup mode, configuration and planned
+destination without connecting to a database or backup storage. Both scripts
+still call configured success or failure webhooks on exit. For an offline
+check, use a root-readable copy at `/etc/rybbit-backup-dry-run.env` with the
+`BACKUP_*_URL`, `POSTGRES_*_URL` and `CLICKHOUSE_*_URL` notification settings
+unset.
 
 ```bash
-sudo env BACKUP_CONFIG=/etc/rybbit-backup.env DRY_RUN=true \
+sudo env BACKUP_CONFIG=/etc/rybbit-backup-dry-run.env DRY_RUN=true \
   /opt/rybbit-backups/bin/backup-postgres.sh
-sudo env BACKUP_CONFIG=/etc/rybbit-backup.env DRY_RUN=true \
+sudo env BACKUP_CONFIG=/etc/rybbit-backup-dry-run.env DRY_RUN=true \
   /opt/rybbit-backups/bin/backup-clickhouse.sh
 ```
 
@@ -191,9 +197,11 @@ sudo systemctl enable --now rybbit-postgres-backup.timer
 sudo systemctl enable --now rybbit-clickhouse-backup.timer
 ```
 
-The PostgreSQL timer runs every six hours. The ClickHouse timer runs daily with
-a randomized delay. Use systemd timer overrides if the two ClickHouse hosts
-should run in different windows.
+The [PostgreSQL timer](systemd/rybbit-postgres-backup.timer) runs every six hours
+at minute 15, with up to 10 minutes of random delay. The
+[ClickHouse timer](systemd/rybbit-clickhouse-backup.timer) runs at 02:30, with up
+to 20 minutes of random delay. Times follow the host timezone. Use systemd timer
+overrides if the two ClickHouse hosts should run in different windows.
 
 B2 retention should be implemented with bucket lifecycle rules, especially
 when Object Lock is enabled. Never add an Object-Locked B2 remote to

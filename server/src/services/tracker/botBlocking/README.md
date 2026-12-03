@@ -1,6 +1,9 @@
 # Bot Blocking
 
-This directory owns tracker-side bot detection for public `/track` ingestion. `trackEvent.ts` validates the payload, resolves the request IP, and calls `checkBotBlocking()`.
+This directory owns tracker-side bot detection for public `POST /api/track`
+ingestion. [trackEvent.ts](../trackEvent.ts) validates the payload and passes it
+to [trackingRequest.ts](../trackingRequest.ts) for site and IP resolution.
+[ingestEvent.ts](../ingestEvent.ts) calls `checkBotBlocking()` with that resolved request.
 
 ## Detection and enforcement are separate
 
@@ -149,12 +152,15 @@ Both tables are healed by `ensureBotEventsColumns` at init, so a column added he
 
 `datacenterAsns.ts` is generated from ipverse `as-metadata` where `metadata.category === "hosting"`. It feeds this layer, the hosting rules in the anomaly layer, and identity bucketing (hosting egress is bucketed to /24), so regenerating it gives visitors on reclassified networks a new anonymous id once.
 
-It does **not** decide which forwarded headers ingestion trusts. `resolveClientIp` reads its own list, `tracker/proxyEdgeAsns.ts`, which only ever grows (`npm run update:proxy-edge-asns`): dropping a network a customer's proxy runs on would turn every visitor to their site into the proxy's address, and a wholesale regeneration drops thousands.
+Forwarded header trust uses the separate [proxy edge list](../proxyEdgeAsns.ts).
+Update that list with `pnpm run update:proxy-edge-asns` from `server/`. The
+updater preserves existing entries so visitors behind those proxy networks keep
+their resolved IPs.
 
 Regenerate it with:
 
 ```sh
-npm run update:datacenter-asns
+pnpm run update:datacenter-asns
 ```
 
 `botProviderAsns.ts` is the curated overlay for known bot, AI, scanner, and internet measurement ASNs that ipverse does not reliably categorize as hosting.
@@ -197,6 +203,18 @@ Seven rules deserve their own note (two of them shadow-only):
 
 ## Trust Boundaries
 
-Bot blocking assumes the resolved IP is meaningful. The tracker resolves IPs from `X-Real-IP`, then `X-Forwarded-For`, then `CF-Connecting-IP`, then the Fastify request IP. The forwarded headers rank above `CF-Connecting-IP` so that first-party proxies (CloudFront, Fastly, nginx, ...) are attributed to the original visitor rather than the proxy's edge node. Public tracking requests ignore client-supplied `ip_address` and `user_agent`; those overrides are only honored for trusted server-side ingestion.
+Bot blocking uses the IP returned by [resolveClientIp](../resolveClientIp.ts).
+Its selection depends on the site and proxy topology:
+
+- A site configured for a first-party proxy can use `X-Real-IP` or the first
+  `X-Forwarded-For` value before `CF-Connecting-IP` or Fastify's request IP.
+- Otherwise, when `CF-Connecting-IP` is present, it takes precedence unless it
+  identifies a known proxy edge or a Cloudflare Worker subrequest. For those
+  proxy requests, the resolver prefers `X-Real-IP`, then `X-Forwarded-For`.
+- Without a Cloudflare header, it falls back to the standard header precedence
+  in [getIpAddress](../../../utils.ts).
+
+Only trusted server-side ingestion can override the address or user agent via
+the payload fields `ip_address` and `user_agent`.
 
 Client-supplied `_bs` and `_bsm` are useful inputs but are not secure proof.

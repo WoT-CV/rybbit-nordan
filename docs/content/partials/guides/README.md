@@ -1,13 +1,14 @@
 # Integration guide standard
 
-Every page under `content/docs/(docs)/guides/` follows `TEMPLATE.mdx` in this folder.
-`npm run lint:guides` checks every guide against the rules below and runs in CI.
+Start new pages under `content/docs/(docs)/guides/` from the [template](TEMPLATE.mdx).
+Run `npm run lint:guides` from `docs/` to run the same
+[guide checks](../../../scripts/check-guides.mjs) as CI.
 
 ## Rules
 
 1. **Frontmatter**: `title` is the platform name as the vendor spells it. `description` is
    `Add Rybbit analytics to your <Platform> site` (use `app`, `store`, `docs`, `blog` when
-   that is the better noun). `category` is one of the values in `scripts/check-guides.mjs`.
+   that is the better noun). `category` is a key from [guide-categories.json](../../../src/lib/guide-categories.json).
    `icon` is an `@icons-pack/react-simple-icons` export name (`SiWordpress`); omit it when
    the brand has no icon.
 2. **Skeleton**: intro paragraph, then exactly three `<Step>`s titled
@@ -19,7 +20,7 @@ Every page under `content/docs/(docs)/guides/` follows `TEMPLATE.mdx` in this fo
    - `next-steps.mdx` – cross-links.
    Include with `<include>../../../partials/guides/<name>.mdx</include>` (one more `../`
    from a subfolder such as `react/`). Includes are inlined at build time, so they also
-   reach the `.mdx` / `llms.txt` endpoints that AI agents read.
+   appear in the Markdown guide response and `/llms-full.txt`.
 4. **Snippet form**: when a guide must show the tag inline (a template file, a config
    value, a JS injector), use the URL form `script.js?siteId=YOUR_SITE_ID` with `defer`.
    Never the legacy `data-site-id` attribute: script optimisers strip `data-*` attributes.
@@ -38,8 +39,9 @@ Every page under `content/docs/(docs)/guides/` follows `TEMPLATE.mdx` in this fo
 
 ## Adding a guide
 
-```
+From `docs/`, create the new guide and add it to the sidebar metadata before running the check.
+
+```bash
 cp content/partials/guides/TEMPLATE.mdx "content/docs/(docs)/guides/<slug>.mdx"
-# fill it in, then
 npm run lint:guides
 ```

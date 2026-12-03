@@ -53,16 +53,16 @@ observability for [wot-cv-be](https://github.com/WoT-CV/wot-cv-be).
 The feature list and screenshots below describe Rybbit; available features also
 depend on the deployment configuration.
 
-The application is a pnpm workspace: `client/` is the Next.js dashboard,
-`server/` is the Fastify API and browser tracker, and `shared/` contains shared
-contracts. PostgreSQL stores application and authentication data; in self-hosted
-mode, ClickHouse stores analytics and recordings, and Redis supports session
-tracking and shared caches. The documentation site in `docs/` and the React Native SDK in
-`react-native/` have separate tooling.
+The pnpm workspace contains the [Next.js dashboard](client/README.md), the
+[Fastify API and browser tracker](server/README.md), and the contracts in
+`shared/`. PostgreSQL stores application and authentication data. In the
+native self-hosted setup, ClickHouse stores analytics and recordings, and Redis
+supports session tracking and shared caches. The [Rybbit documentation site](docs/README.md)
+and the [React Native SDK](react-native/README.md) use separate tooling.
 
 | WoT-CV integration | Source |
 | --- | --- |
-| Observe response metadata from allowed API origins during replay, including method, path, status, duration, correlation ID and trace ID. This observer excludes query strings, fragments and request/response bodies. | [Tracker observer](server/src/analytics-script/requestCorrelation.ts), [shared event contract](shared/src/requestCorrelation.ts) |
+| Record `fetch` and `XMLHttpRequest` events for configured API origins during replay. Events include the method, origin, path, status, outcome and duration, plus correlation and trace IDs when available. This event contract excludes query strings, fragments and HTTP bodies. | [Tracker observer](server/src/analytics-script/requestCorrelation.ts), [shared event contract](shared/src/requestCorrelation.ts) |
 | Show request events beside a recording and open matching Loki logs or Tempo traces in Grafana, using the site's configured profile. | [Replay request panel](client/src/components/replay/correlation/ReplayRequestCorrelation.tsx), [Grafana links](client/src/components/replay/correlation/observabilityLinks.ts) |
 | Configure self-hosted service URLs, optional email/Search Console integration and a link to the published source revision. | [Service configuration](server/src/lib/serviceConfiguration.ts), [source URL](server/src/lib/sourceCodeUrl.ts) |
 
@@ -121,11 +121,19 @@ into the service; the base file does not pass all fork settings.
 
 A correlation profile includes `siteIds`, `requestOrigin`, `grafanaUrl`, `orgId`,
 `lokiDatasourceUid`, `serviceName`, `environment` and `timePaddingMs`;
-`tempoDatasourceUid` is optional. Request observation requires session replay to
-be enabled for the site. Grafana links require matching response identifiers and
-access to the configured Grafana instance. Profiles are served through the
-authenticated replay API; the public tracking configuration exposes only allowed
-API origins. The WoT-CV frontend owns its tracker loading and privacy controls.
+`tempoDatasourceUid` is optional. Request observation requires browser replay to
+be enabled for the site. For cross-origin requests, the API must expose
+`X-Correlation-Id` and `X-Trace-Id` through CORS for the tracker to read them.
+The dashboard links to Loki when the event has a correlation ID. It links to
+Tempo when the event has a trace ID and the profile has a Tempo data source.
+Operators need access to the configured Grafana instance to follow those links.
+
+The public [tracking configuration](server/src/api/sites/getTrackingConfig.ts)
+returns the configured request origins when replay is enabled. The site-scoped
+[correlation profile endpoint](server/src/api/sessionReplay/getReplayCorrelationConfig.ts)
+requires `replay:read` access. WoT-CV frontend code supplies tracker attributes
+for replay masking. Site settings control analytics URL query and fragment
+tracking separately from the request correlation contract.
 
 Both [client/Dockerfile](client/Dockerfile) and [server/Dockerfile](server/Dockerfile)
 use the repository root as their build context. Client `NEXT_PUBLIC_*` settings
@@ -139,8 +147,8 @@ applied after the base Compose file; do not combine them. They require Compose
 migrations on startup, so use an isolated, explicitly prepared environment.
 The [native updater](scripts/wotcv-native-update.py) is tied to an existing
 installation and accepts only frontend/static-asset updates under its source
-guards. The [legacy updater bridge](scripts/wotcv-branch-build-deploy.sh) refuses
-deployment with exit code 78. These scripts are not a general fresh-install guide.
+guards. The [branch deployment bridge](scripts/wotcv-branch-build-deploy.sh)
+exits with status 78. Use the fresh overlay for a new native installation.
 Proxy examples for private noindex responses and public tracker caching are in
 [ops/nginx/](ops/nginx/).
 

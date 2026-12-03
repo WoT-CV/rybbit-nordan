@@ -1,6 +1,21 @@
 # Analytics Backend
 
-Self-hosted analytics backend using ClickHouse.
+Fastify API and browser tracker. The native self-hosted setup uses PostgreSQL
+for application and authentication data, ClickHouse for analytics and replay
+events, and Redis for sessions and shared caches.
+
+## Browser tracker and replay
+
+The build produces the [browser tracker](src/analytics-script/) served by the
+API. It loads the [site tracking settings](src/api/sites/getTrackingConfig.ts)
+and uploads recordings through `POST /api/session-replay/record/:siteId`. For
+WoT-CV, the tracker adds [request events](../shared/src/requestCorrelation.ts)
+for configured API origins. [Replay ingestion](src/services/replay/sessionReplayIngestService.ts)
+stores those events with the recording. The dashboard checks them against the
+shared event contract before displaying request details. The authenticated
+`GET /api/sites/:siteId/session-replay/correlation-config` endpoint requires
+`replay:read` and supplies the Grafana profile. The
+[fork README](../README.md#wot-cv-fork) lists the settings and required response headers.
 
 ## Dashboard response cache
 
@@ -55,9 +70,10 @@ pnpm --filter @rybbit/shared build
 
 ### Running the Application
 
-Run the following commands from `server/`, or use `pnpm dev:server` and
-`pnpm build:server` from the repository root to build shared code automatically.
-See [workspace development](../CONTRIBUTE.md#local-development).
+Follow [workspace development](../CONTRIBUTE.md#local-development) to prepare
+local databases and `server/.env`. Run the following commands from `server/`,
+or use `pnpm dev:server` and `pnpm build:server` from the repository root to
+build shared code automatically. The local API listens on port 3001.
 
 ```bash
 # Development mode
@@ -68,7 +84,10 @@ pnpm run build
 pnpm start
 ```
 
-### Testing
+## Tests
+
+Run the [Vitest suite](vitest.config.ts) from `server/`. Tests live under `src/`
+in `*.test.ts` files.
 
 ```bash
 # Run tests once
@@ -77,11 +96,22 @@ pnpm run test:run
 # Run tests in watch mode
 pnpm run test:watch
 
-# Run tests with coverage
-pnpm run test
+# Run a single file or filter by test name
+pnpm run test:run src/utils.test.ts
+pnpm run test:run -t normalizeOrigin
 ```
 
-### Database Operations
+For the WoT-CV replay path, see the
+[tracker tests](src/analytics-script/sessionReplayCorrelation.test.ts),
+[ingest and read-back tests](src/services/replay/requestCorrelationRoundtrip.test.ts)
+and [profile endpoint tests](src/api/sessionReplay/getReplayCorrelationConfig.test.ts).
+
+## Database migrations
+
+Local startup expects the PostgreSQL migrations to have run. The server image's
+[entrypoint](docker-entrypoint.sh) applies them before starting the API.
+Use the [Drizzle configuration](drizzle.config.ts) to confirm the target is your
+local database before running these commands from `server/`.
 
 ```bash
 # Generate migrations
@@ -90,33 +120,6 @@ pnpm run db:generate
 # Run migrations
 pnpm run db:migrate
 
-# Push schema changes
-pnpm run db:push
-
-# Pull schema from database
-pnpm run db:pull
-
-# Drop database
-pnpm run db:drop
-
 # Check migrations
 pnpm run db:check
-```
-
-## Testing
-
-The project uses [Vitest](https://vitest.dev/) for testing. Test files should be placed alongside source files with the `.test.ts` extension.
-
-### Current Test Coverage
-
-- `normalizeOrigin` function: Comprehensive tests covering subdomain removal, multi-level TLD handling, URL parsing, edge cases, and error handling.
-
-### Running Specific Tests
-
-```bash
-# Run a specific test file
-pnpm exec vitest src/utils.test.ts
-
-# Run tests matching a pattern
-pnpm exec vitest --grep "normalizeOrigin"
 ```
