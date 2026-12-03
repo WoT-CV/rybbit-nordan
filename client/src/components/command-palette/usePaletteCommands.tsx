@@ -51,15 +51,7 @@ import { getActiveSiteId, getSwitchSitePath, hasDateSelector } from "./routes";
 import { showOverlay } from "./store";
 
 export type CommandGroup =
-  | "site"
-  | "sites"
-  | "goals"
-  | "funnels"
-  | "dashboards"
-  | "date"
-  | "navigate"
-  | "theme"
-  | "preferences";
+  "site" | "sites" | "goals" | "funnels" | "dashboards" | "date" | "navigate" | "theme" | "preferences";
 
 export type PaletteCommand = {
   /** Unique and stable: cmdk tracks the selected row by it. */

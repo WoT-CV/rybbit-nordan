@@ -192,6 +192,7 @@ function SidebarContent() {
             icon={<Gauge className="w-4 h-4" />}
           />
         )}
+        {/* Query shows everywhere, so the header always has something under it */}
         <SidebarComponents.SectionHeader>{t("Explore")}</SidebarComponents.SectionHeader>
         {!privateKey && (
           <div className="hidden md:block">
